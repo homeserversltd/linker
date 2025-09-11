@@ -19,47 +19,37 @@ class HardlinkEntry:
 
 def scan_hardlinks(base_path: pathlib.Path) -> List[HardlinkEntry]:
     """
-    Recursively scan for all files and directories under base_path, identifying hardlinks.
+    Scan for files and directories in base_path only (non-recursive), identifying hardlinks.
 
     Args:
-        base_path: The root directory to scan.
+        base_path: The directory to scan (non-recursive).
 
     Returns:
-        List of HardlinkEntry objects.
+        List of HardlinkEntry objects for items in the current directory only.
     """
     entries = []
-    for root, dirs, files in os.walk(base_path):
-        root_path = pathlib.Path(root)
-        for name in files:
-            file_path = root_path / name
+    
+    # Only scan the current directory level, not recursively
+    try:
+        for item_path in base_path.iterdir():
             try:
-                stat = file_path.stat()
+                stat = item_path.stat()
                 nlink = stat.st_nlink
                 inode = stat.st_ino
-                is_hardlink = nlink > 1
+                is_dir = item_path.is_dir()
+                is_hardlink = nlink > 1 and not is_dir  # Directories can't be hardlinks
+                
                 entries.append(HardlinkEntry(
-                    path=file_path,
+                    path=item_path,
                     nlink=nlink,
                     inode=inode,
                     is_hardlink=is_hardlink,
-                    is_dir=False
+                    is_dir=is_dir
                 ))
             except OSError:
                 continue  # Permission denied or other error
-        for name in dirs:
-            dir_path = root_path / name
-            try:
-                stat = dir_path.stat()
-                nlink = stat.st_nlink
-                inode = stat.st_ino
-                # For directories, is_hardlink is always False (no hardlinks to dirs)
-                entries.append(HardlinkEntry(
-                    path=dir_path,
-                    nlink=nlink,
-                    inode=inode,
-                    is_hardlink=False,
-                    is_dir=True
-                ))
-            except OSError:
-                continue
+    except OSError:
+        # Permission denied or directory doesn't exist
+        pass
+        
     return entries 
