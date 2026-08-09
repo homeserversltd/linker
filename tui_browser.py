@@ -31,7 +31,7 @@ from textual.screen import ModalScreen
 # Utility to scan for links in a directory
 from link_index import scan_hardlinks
 # Import the core link function
-from core import create_hardlink
+from core import create_directory, create_hardlink, delete_path, rename_directory
 
 logger = get_logger("linker.tui")
 
@@ -232,72 +232,14 @@ class LinkerTUI(App):
         if not self.items or self.cursor_index >= len(self.items):
             self.bell()
             return
-        entry_to_delete = self.items[self.cursor_index]
-        if entry_to_delete.is_file():
-            try:
-                entry_to_delete.unlink()
-                logger.info(f"Deleted file: {entry_to_delete.name}")
-            except OSError as e:
-                logger.error(f"Error deleting file {entry_to_delete.name}: {e}")
-                self.bell()
-                return
-            except Exception as e:
-                logger.error(f"Unexpected error deleting file {entry_to_delete.name}: {e}")
-                self.bell()
-                return
+        result = delete_path(self.items[self.cursor_index])
+        if result["ok"]:
             current_index = self.cursor_index
-            if current_index >= len(self.items) -1 and len(self.items) > 1:
-                 current_index -=1
+            if current_index >= len(self.items) - 1 and len(self.items) > 1:
+                current_index -= 1
             asyncio.create_task(self.load_directory(self.current_dir, preserve_cursor_index=current_index))
-        elif entry_to_delete.is_dir():
-            only_hardlinks = True
-            contains_items = False
-            try:
-                items_inside = list(entry_to_delete.iterdir())
-                contains_items = bool(items_inside)
-                for item in items_inside:
-                    if item.is_dir() or item.stat().st_nlink <= 1:
-                        only_hardlinks = False
-                        break
-            except OSError as e:
-                logger.error(f"Error reading directory {entry_to_delete.name}: {e}")
-                self.bell()
-                return
-            if contains_items and only_hardlinks:
-                logger.info(f"Directory '{entry_to_delete.name}' contains only hardlinks. Attempting cleanup...")
-                try:
-                    for item in items_inside:
-                        item.unlink()
-                        logger.info(f"  Deleted internal hardlink: {item.name}")
-                    entry_to_delete.rmdir()
-                    logger.info(f"Removed directory: {entry_to_delete.name}")
-                except OSError as e:
-                    logger.error(f"Error cleaning up directory {entry_to_delete.name}: {e}")
-                    self.bell()
-                    return
-                except Exception as e:
-                    logger.error(f"Unexpected error cleaning up directory {entry_to_delete.name}: {e}")
-                    self.bell()
-                    return
-                current_index = self.cursor_index
-                if current_index >= len(self.items) - 1 and len(self.items) > 1:
-                    current_index -= 1
-                asyncio.create_task(self.load_directory(self.current_dir, preserve_cursor_index=current_index))
-            elif not contains_items:
-                 logger.info(f"Directory '{entry_to_delete.name}' is empty. Attempting to remove...")
-                 try:
-                     entry_to_delete.rmdir()
-                     logger.info(f"Removed empty directory: {entry_to_delete.name}")
-                     current_index = self.cursor_index
-                     if current_index >= len(self.items) - 1 and len(self.items) > 1:
-                        current_index -= 1
-                     asyncio.create_task(self.load_directory(self.current_dir, preserve_cursor_index=current_index))
-                 except OSError as e:
-                     logger.error(f"Error removing empty directory {entry_to_delete.name}: {e}")
-                     self.bell()
-            elif not only_hardlinks:
-                 logger.info(f"Directory '{entry_to_delete.name}' contains non-hardlink items. Skipping deletion.")
-
+        elif result["status"] == "failed":
+            self.bell()
     def action_deploy(self):
         if not self.selected:
             self.bell()
@@ -342,9 +284,6 @@ class LinkerTUI(App):
         print(f"[DEBUG] Highlighted row changed: {self.cursor_index}")
 
     def action_rename(self):
-        """
-        WHY: Users need to quickly rename folders in-place for organization and workflow efficiency, especially when managing many directories. Using a modal input dialog ensures the rename is explicit, interactive, and prevents accidental renames. This approach leverages Textual's modern TUI capabilities for a user-friendly, error-checked experience.
-        """
         if not self.items or self.cursor_index >= len(self.items):
             self.bell()
             return
@@ -352,19 +291,11 @@ class LinkerTUI(App):
         if not entry.is_dir():
             self.bell()
             return
-        old_path = entry
         old_name = entry.name
 
         async def do_rename(new_name):
-            new_path = old_path.parent / new_name
-            if new_path.exists():
-                self.bell()
-                return
-            try:
-                old_path.rename(new_path)
-                logger.info(f"Renamed directory: {old_path} -> {new_path}")
-            except Exception as e:
-                logger.error(f"Failed to rename directory: {e}")
+            result = rename_directory(entry, new_name)
+            if not result["ok"]:
                 self.bell()
                 return
             await self.load_directory(self.current_dir, preserve_cursor_index=self.cursor_index)
@@ -381,23 +312,10 @@ class LinkerTUI(App):
             cancel_label="Cancel"
         )
         self.push_screen(modal_screen)
-
     def action_new_dir(self):
-        """
-        Prompt the user for a new directory name and create it in the current directory.
-        Uses the generic TextInputModalScreen for input.
-        """
         async def do_create_dir(new_dir_name):
-            import pathlib
-            new_path = self.current_dir / new_dir_name
-            if new_path.exists():
-                self.bell()
-                return
-            try:
-                new_path.mkdir()
-                logger.info(f"Created new directory: {new_path}")
-            except Exception as e:
-                logger.error(f"Failed to create directory: {e}")
+            result = create_directory(self.current_dir, new_dir_name)
+            if not result["ok"]:
                 self.bell()
                 return
             await self.load_directory(self.current_dir, preserve_cursor_index=self.cursor_index)
@@ -414,7 +332,6 @@ class LinkerTUI(App):
             cancel_label="Cancel"
         )
         self.push_screen(modal_screen)
-
 # --- Generic Modal for Text Input ---
 class TextInputModalScreen(ModalScreen):
     """

@@ -192,8 +192,91 @@ def create_hardlink(source: pathlib.Path, destination_dir: pathlib.Path, name: s
         except Exception as e:
             logger.error(f"An unexpected error occurred during file hardlink creation: {e}")
             return False
-            
+
     else:
         # Handle other source types (sockets, etc.) if necessary, or just report error
         logger.error(f"Source path '{source}' is not a file or directory. Type not supported.")
-        return False 
+        return False
+
+
+def delete_path(path: pathlib.Path) -> dict:
+    """Apply the TUI's guarded file/directory deletion rule."""
+    if path.is_file():
+        try:
+            path.unlink()
+            logger.info(f"Deleted file: {path.name}")
+            return {"ok": True, "status": "deleted_file"}
+        except OSError as error:
+            logger.error(f"Error deleting file {path.name}: {error}")
+            return {"ok": False, "status": "failed", "error": str(error)}
+    if not path.is_dir():
+        return {"ok": False, "status": "refused", "reason": "target is not a file or directory"}
+
+    try:
+        items_inside = list(path.iterdir())
+    except OSError as error:
+        logger.error(f"Error reading directory {path.name}: {error}")
+        return {"ok": False, "status": "failed", "error": str(error)}
+
+    if not items_inside:
+        try:
+            path.rmdir()
+            logger.info(f"Removed empty directory: {path.name}")
+            return {"ok": True, "status": "deleted_empty_directory"}
+        except OSError as error:
+            logger.error(f"Error removing empty directory {path.name}: {error}")
+            return {"ok": False, "status": "failed", "error": str(error)}
+
+    try:
+        only_hardlinks = all(not item.is_dir() and item.stat().st_nlink > 1 for item in items_inside)
+    except OSError as error:
+        logger.error(f"Error reading directory {path.name}: {error}")
+        return {"ok": False, "status": "failed", "error": str(error)}
+    if not only_hardlinks:
+        logger.info(f"Directory '{path.name}' contains non-hardlink items. Skipping deletion.")
+        return {
+            "ok": False,
+            "status": "refused",
+            "reason": "directory contains non-hardlink content",
+        }
+
+    try:
+        for item in items_inside:
+            item.unlink()
+            logger.info(f"Deleted internal hardlink: {item.name}")
+        path.rmdir()
+        logger.info(f"Removed directory: {path.name}")
+        return {"ok": True, "status": "deleted_hardlink_directory"}
+    except OSError as error:
+        logger.error(f"Error cleaning up directory {path.name}: {error}")
+        return {"ok": False, "status": "failed", "error": str(error)}
+
+
+def rename_directory(path: pathlib.Path, new_name: str) -> dict:
+    """Rename a directory with the retained TUI collision rule."""
+    if not path.is_dir():
+        return {"ok": False, "status": "refused", "reason": "target is not a directory"}
+    new_path = path.parent / new_name
+    if new_path.exists():
+        return {"ok": False, "status": "refused", "reason": "target name already exists"}
+    try:
+        path.rename(new_path)
+        logger.info(f"Renamed directory: {path} -> {new_path}")
+        return {"ok": True, "status": "renamed", "path": str(new_path)}
+    except OSError as error:
+        logger.error(f"Failed to rename directory: {error}")
+        return {"ok": False, "status": "failed", "error": str(error)}
+
+
+def create_directory(parent: pathlib.Path, new_name: str) -> dict:
+    """Create a directory with the retained TUI collision rule."""
+    new_path = parent / new_name
+    if new_path.exists():
+        return {"ok": False, "status": "refused", "reason": "target name already exists"}
+    try:
+        new_path.mkdir()
+        logger.info(f"Created new directory: {new_path}")
+        return {"ok": True, "status": "created", "path": str(new_path)}
+    except OSError as error:
+        logger.error(f"Failed to create directory: {error}")
+        return {"ok": False, "status": "failed", "error": str(error)}
