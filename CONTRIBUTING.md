@@ -1,207 +1,24 @@
-# Contributing to HOMESERVER Linker
+# Contributing
 
-Thank you for your interest in contributing to the HOMESERVER Linker utility. This tool provides service linkage capabilities for the HOMESERVER platform, and we welcome contributions that improve functionality and reliability.
+This house does not accept external code, patches, forks, or pull requests.
 
-## About This Repository
+An honest house posts its terms at the gate before anyone spends an evening under them. Every line of software distributed under our mark is generated, weighed, and warranted inside our own workshop. What we mark, we warrant; we do not take unpaid labor from strangers only to close or overwrite it, and we do not take complaints by private email where a grievance vanishes into a one-sided drawer.
 
-The Linker provides utilities for managing service integration and linkage within the HOMESERVER platform. It helps coordinate service dependencies and configurations.
+If our work failed you, broke in your hands, acted in silence, or delivered less than what was promised, bring the grievance to the gate in the open and let us generate the remedy.
 
-## Ways to Contribute
+## The Door: Open an Issue of Grievance
 
-### High-Value Contributions
+Do not fork this repository and do not open a pull request. Any pull request opened here will be closed unmerged.
 
-- **Bug fixes**: Address issues or edge cases
-- **New linkage tools**: Add utilities for additional services
-- **Improvements**: Enhance existing functionality
-- **Documentation**: Clarify usage and examples
-- **Testing**: Validate across different configurations
+Instead, open an **Issue** on this repository laying out the six articles below in full. Your Issue stands at the gate as a witnessed, contemporaneous record in plain view. We read the wound, generate the solution by our own hand, ship the cure forward in a new release, and close the Issue naming the release or commit that made it right.
 
-### Feature Ideas
+## The Six Articles of the Hurt (Required in Full)
 
-Have an idea for a new linkage utility? Please:
-1. Open an issue describing the use case
-2. Explain how it integrates with HOMESERVER services
-3. Discuss design before implementing
+1. **The Promise Relied Upon.** Name the appliance, version, page, command, or control you stood before, and state plainly what our posted word or interface gave you reason to expect.
+2. **The Act and the Hour.** Record what you did step by step and what the machine answered at the time: exact commands, exact words on the screen, logs, or screenshots. Memory argues; receipts settle.
+3. **How Our Technology Hurt You.** Tell us in full, without softening it, how this failure injured your work or your home. Did a switch move in silence without telling you what or why? Did a dry top hide wet grain underneath? Did an unclear fault spend hours of your night chasing a ghost the machine should have named to your face?
+4. **The Cost Paid.** State what the defect actually took from you: the hours lost, the service interrupted, the trust spent, or the workaround you had to carry on your own back.
+5. **What Would Make It Whole.** Describe the plain outcome an honest tool would have delivered in that moment, never the code to build it.
+6. **The Witness's Restraint.** Offer zero patches or code diffs. State the hurt by its true measure, neither inflated nor minimized, and leave the surgery to the house.
 
-## Getting Started
-
-### Prerequisites
-
-- **Python/Shell scripting**: Depending on utility language
-- **Linux administration**: System administration experience
-- **HOMESERVER knowledge**: Understanding of service architecture (helpful)
-
-### Repository Setup
-
-1. **Fork the repository** on GitHub:
-   ```bash
-   git clone git@github.com:YOUR_USERNAME/linker.git
-   cd linker
-   ```
-
-2. **Add upstream remote**:
-   ```bash
-   git remote add upstream git@github.com:homeserversltd/linker.git
-   ```
-
-3. **Study existing tools**: Review patterns and conventions
-
-## Development Workflow
-
-### 1. Create a Feature Branch
-
-```bash
-git checkout -b feature/your-tool-name
-# or
-git checkout -b fix/issue-description
-```
-
-### 2. Make Your Changes
-
-**General Principles:**
-- **Simplicity**: Keep tools focused and simple
-- **Error handling**: Check return codes, provide clear errors
-- **Documentation**: Include usage examples
-- **Compatibility**: Work with HOMESERVER architecture
-
-### 3. Test Your Changes
-
-- Verify functionality in test environment
-- Test error conditions
-- Validate integration with services
-
-### 4. Commit and Push
-
-```bash
-git add .
-git commit -m "Descriptive commit message"
-git push origin feature/your-tool-name
-```
-
-### 5. Open a Pull Request
-
-Include description and testing details.
-
-## Code Quality Standards
-
-### Script Best Practices
-
-**Error Handling:**
-```bash
-# Check operations
-if ! link_service "$source" "$target"; then
-    echo "Error: Failed to link service" >&2
-    exit 1
-fi
-```
-
-**Input Validation:**
-```bash
-# Validate parameters
-if [[ -z "$service_name" ]]; then
-    echo "Error: Service name required" >&2
-    exit 1
-fi
-```
-
-**Documentation:**
-```bash
-#!/bin/bash
-# Tool name - Brief description
-#
-# Usage: tool_name [arguments]
-#
-# Description and examples
-```
-
-## Testing Requirements
-
-Include testing details in your PR:
-
-```markdown
-## Testing Performed
-
-### Functional Tests
-- Linked service successfully: SUCCESS
-- Verified service integration: CONFIRMED
-
-### Error Handling
-- Invalid parameters: REJECTED appropriately
-- Missing dependencies: ERROR message clear
-
-### Test Environment
-- OS: Debian 12
-- HOMESERVER version: [version]
-```
-
-## Commit Message Guidelines
-
-Clear and concise:
-
-```
-Add utility for service X linkage
-
-Created new linkage tool for service X:
-- Links service configuration
-- Validates dependencies
-- Provides clear error messages
-
-Testing:
-- Tested with service X: SUCCESS
-- Validated error handling: GOOD
-```
-
-## Pull Request Process
-
-### PR Template
-
-```markdown
-## Summary
-What does this PR add or fix?
-
-## Changes Made
-- Change 1
-- Change 2
-
-## Testing
-Brief description of testing performed.
-
-## Checklist
-- [ ] Tool is simple and focused
-- [ ] Error handling included
-- [ ] Tested with target services
-- [ ] Documentation included
-```
-
-### Review Process
-
-1. **Review**: Check functionality and code quality
-2. **Testing**: Validate in test environment
-3. **Approval**: Merge after review
-
-## Getting Help
-
-### Resources
-
-- **Existing tools**: Study current linkage utilities
-- **HOMESERVER docs**: Platform architecture
-
-### Questions?
-
-- **Open an issue**: For questions or discussions
-- **Email**: Complex questions (owner@arpaservers.com)
-
-## Recognition
-
-Contributors are credited in the repository and help improve HOMESERVER service integration.
-
-## License
-
-This project is licensed under **GPL-3.0**. Contributions are accepted under this license, and no CLA is required.
-
----
-
-**Thank you for contributing to HOMESERVER service linkage!**
-
-*HOMESERVER LLC - Professional Digital Sovereignty Solutions*
-
+Lay the wound on the counter in the open, and leave the anvil to us.
