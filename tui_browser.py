@@ -12,6 +12,40 @@ After selection, prints 'LINKER_SELECTED:' followed by the absolute paths of sel
 """
 
 import pathlib
+import shlex
+import sys
+import textwrap
+
+from config import DEFAULT_START_DIRS, TUI_KEYBINDS
+
+
+def parse_args(argv):
+    """Handle the CLI before importing or starting the interactive TUI."""
+    command = f"python3 {shlex.quote(sys.argv[0])}"
+    if argv in (["--help"], ["-h"]):
+        print("Linker browses files and gathers them for hardlinking.")
+        print("Choose a start directory or use the first available default.")
+        print("\n" + textwrap.fill("Default directories: " + ", ".join(DEFAULT_START_DIRS) + ", then the current directory", width=78))
+        print(textwrap.fill("Keys: " + ", ".join(f"{key} ({label})" for key, _, label in TUI_KEYBINDS), width=78))
+        print(f"\nRuns:\n  {command} --help\n  {command} .")
+        return False, None
+    if len(argv) > 1 or (argv and argv[0].startswith("-")):
+        print(f"Invalid arguments: {argv!r}; expected at most one directory.")
+        print(f"next_commands: {command} --help")
+        raise SystemExit(2)
+    start_dir = argv[0] if argv else None
+    if start_dir is not None and not pathlib.Path(start_dir).is_dir():
+        print(f"Not an existing directory: {start_dir!r}")
+        print(f"next_commands: {command} --help; {command} .")
+        raise SystemExit(2)
+    return True, start_dir
+
+
+if __name__ == "__main__":
+    launch, start_dir = parse_args(sys.argv[1:])
+    if not launch:
+        raise SystemExit(0)
+
 import asyncio
 from typing import Optional, Set, Dict
 from textual.app import App, ComposeResult
@@ -21,9 +55,7 @@ from textual import events
 from textual.message import Message
 from rich.text import Text
 import os
-import sys
 from logger_utils import get_logger
-from config import DEFAULT_START_DIRS, TUI_KEYBINDS
 from rich.panel import Panel
 from textual.containers import Vertical
 from textual.screen import ModalScreen
@@ -385,7 +417,7 @@ class TextInputModalScreen(ModalScreen):
         self.dismiss()
 
 if __name__ == "__main__":
-    import sys
-    start_dir = sys.argv[1] if len(sys.argv) > 1 else None
-    app = LinkerTUI(start_dir=start_dir)
+    if pathlib.Path(sys.argv[0]).name == "linker" and os.geteuid() != 0:
+        print("[WARNING] Linker: You are not running as root. For hardlinking to work, run this tool with sudo.", file=sys.stderr)
+    app = LinkerTUI() if start_dir is None else LinkerTUI(start_dir=start_dir)
     app.run()

@@ -5,11 +5,9 @@
 
 import json
 import pathlib
+import shlex
 import sys
 from typing import Any
-
-from core import create_directory, create_hardlink, delete_path, rename_directory
-from link_index import scan_hardlinks
 
 NAS_ROOT = pathlib.Path("/mnt/nas").resolve()
 CONFLICT_STRATEGIES = {"fail", "skip", "overwrite", "rename"}
@@ -45,6 +43,8 @@ def child_name(value: str) -> str:
 
 
 def scan_payload(path: pathlib.Path) -> list[dict[str, Any]]:
+    from link_index import scan_hardlinks
+
     return [
         {
             "path": str(entry.path),
@@ -59,6 +59,8 @@ def scan_payload(path: pathlib.Path) -> list[dict[str, Any]]:
 
 
 def browse(path: pathlib.Path) -> dict[str, Any]:
+    from link_index import scan_hardlinks
+
     try:
         hardlinks = {entry.path.name: entry for entry in scan_hardlinks(path) if not entry.is_dir}
         entries = [entry for entry in path.iterdir() if not entry.name.startswith(".")]
@@ -83,69 +85,114 @@ def browse(path: pathlib.Path) -> dict[str, Any]:
     }
 
 
+def run_browse(request: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    return browse(nas_path(require_string(request, "path"))), 0
+
+
+def run_scan(request: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    operation = request["operation"]
+    path = nas_path(require_string(request, "path"))
+    return {"ok": True, "operation": operation, "path": str(path), "entries": scan_payload(path)}, 0
+
+
+def run_deploy(request: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    from core import create_hardlink
+
+    operation = request["operation"]
+    destination = nas_path(require_string(request, "destination"))
+    sources = request.get("sources")
+    if not isinstance(sources, list) or not sources or not all(isinstance(source, str) and source for source in sources):
+        raise AdapterError("sources must be a non-empty array of paths")
+    strategy = request.get("conflict_strategy", "rename")
+    if not isinstance(strategy, str) or strategy not in CONFLICT_STRATEGIES:
+        raise AdapterError("conflict_strategy must be fail, skip, overwrite, or rename")
+    results = []
+    for source_value in sources:
+        source = nas_path(source_value)
+        success = create_hardlink(source=source, destination_dir=destination, name=None, conflict_strategy=strategy)
+        results.append({"source": str(source), "success": success})
+    return {
+        "ok": all(result["success"] for result in results),
+        "operation": operation,
+        "destination": str(destination),
+        "conflict_strategy": strategy,
+        "results": results,
+    }, 0
+
+
+def run_delete(request: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    from core import delete_path
+
+    operation = request["operation"]
+    path = nas_path(require_string(request, "path"))
+    result = delete_path(path)
+    return {"operation": operation, "path": str(path), **result}, 0
+
+
+def run_rename(request: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    from core import rename_directory
+
+    operation = request["operation"]
+    path = nas_path(require_string(request, "path"))
+    new_name = child_name(require_string(request, "new_name"))
+    target = nas_path(str(path.parent / new_name))
+    result = rename_directory(path, new_name)
+    return {"operation": operation, "path": str(path), "target": str(target), **result, "path": str(path)}, 0
+
+
+def run_mkdir(request: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    from core import create_directory
+
+    operation = request["operation"]
+    path = nas_path(require_string(request, "path"))
+    new_name = child_name(require_string(request, "new_dir_name"))
+    target = nas_path(str(path / new_name))
+    result = create_directory(path, new_name)
+    return {"operation": operation, "path": str(path), "target": str(target), **result, "path": str(path)}, 0
+
+
+OPERATIONS = {
+    'browse': run_browse,
+    'hardlink-scan': run_scan,
+    'deploy': run_deploy,
+    'delete': run_delete,
+    'rename': run_rename,
+    'mkdir': run_mkdir,
+}
+
+
 def run(request: dict[str, Any]) -> tuple[dict[str, Any], int]:
     operation = require_string(request, "operation")
-
-    if operation == "browse":
-        return browse(nas_path(require_string(request, "path"))), 0
-
-    if operation == "hardlink-scan":
-        path = nas_path(require_string(request, "path"))
-        return {"ok": True, "operation": operation, "path": str(path), "entries": scan_payload(path)}, 0
-
-    if operation == "deploy":
-        destination = nas_path(require_string(request, "destination"))
-        sources = request.get("sources")
-        if not isinstance(sources, list) or not sources or not all(isinstance(source, str) and source for source in sources):
-            raise AdapterError("sources must be a non-empty array of paths")
-        strategy = request.get("conflict_strategy", "rename")
-        if strategy not in CONFLICT_STRATEGIES:
-            raise AdapterError("conflict_strategy must be fail, skip, overwrite, or rename")
-        results = []
-        for source_value in sources:
-            source = nas_path(source_value)
-            success = create_hardlink(source=source, destination_dir=destination, name=None, conflict_strategy=strategy)
-            results.append({"source": str(source), "success": success})
-        return {
-            "ok": all(result["success"] for result in results),
-            "operation": operation,
-            "destination": str(destination),
-            "conflict_strategy": strategy,
-            "results": results,
-        }, 0
-
-    if operation == "delete":
-        path = nas_path(require_string(request, "path"))
-        result = delete_path(path)
-        return {"operation": operation, "path": str(path), **result}, 0
-
-    if operation == "rename":
-        path = nas_path(require_string(request, "path"))
-        new_name = child_name(require_string(request, "new_name"))
-        target = nas_path(str(path.parent / new_name))
-        result = rename_directory(path, new_name)
-        return {"operation": operation, "path": str(path), "target": str(target), **result, "path": str(path)}, 0
-
-    if operation == "mkdir":
-        path = nas_path(require_string(request, "path"))
-        new_name = child_name(require_string(request, "new_dir_name"))
-        target = nas_path(str(path / new_name))
-        result = create_directory(path, new_name)
-        return {"operation": operation, "path": str(path), "target": str(target), **result, "path": str(path)}, 0
-
-    raise AdapterError(f"unsupported operation: {operation}")
+    handler = OPERATIONS.get(operation)
+    if handler is None:
+        raise AdapterError(f"unsupported operation: {operation}")
+    return handler(request)
 
 
 def main() -> int:
+    command = f"python3 {shlex.quote(sys.argv[0])}"
+    if sys.argv[1:] in (["--help"], ["-h"]):
+        print("Linker JSON reads one request from standard input.")
+        print("It browses or changes paths under /mnt/nas.")
+        print("\nOperations: " + ", ".join(OPERATIONS))
+        print(f"\nRuns:\n  {command} --help")
+        print("  printf '%s' '{\"operation\":\"browse\",\"path\":\"/mnt/nas\"}' | " + command)
+        return 0
+    if sys.argv[1:]:
+        emit({"ok": False, "status": "adapter_error", "error": f"unknown arguments: {sys.argv[1:]!r}",
+              "valid_operations": list(OPERATIONS), "next_commands": [f"{command} --help"]})
+        return 2
     try:
         request = json.load(sys.stdin)
         if not isinstance(request, dict):
             raise AdapterError("request must be a JSON object")
         payload, exit_code = run(request)
     except (AdapterError, json.JSONDecodeError) as error:
-        payload, exit_code = {"ok": False, "status": "adapter_error", "error": str(error)}, 2
+        payload, exit_code = {"ok": False, "status": "adapter_error", "error": str(error),
+                              "valid_operations": list(OPERATIONS), "next_commands": [f"{command} --help"]}, 2
     except Exception as error:
-        payload, exit_code = {"ok": False, "status": "adapter_error", "error": str(error)}, 2
+        payload, exit_code = {"ok": False, "status": "adapter_error", "error": str(error),
+                              "valid_operations": list(OPERATIONS), "next_commands": [f"{command} --help"]}, 2
     emit(payload)
     return exit_code
 
