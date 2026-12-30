@@ -137,7 +137,7 @@ def run_rename(request: dict[str, Any]) -> tuple[dict[str, Any], int]:
     new_name = child_name(require_string(request, "new_name"))
     target = nas_path(str(path.parent / new_name))
     result = rename_directory(path, new_name)
-    return {"operation": operation, "path": str(path), "target": str(target), **result, "path": str(path)}, 0
+    return {"operation": operation, "target": str(target), **result, "path": str(path)}, 0
 
 
 def run_mkdir(request: dict[str, Any]) -> tuple[dict[str, Any], int]:
@@ -148,7 +148,7 @@ def run_mkdir(request: dict[str, Any]) -> tuple[dict[str, Any], int]:
     new_name = child_name(require_string(request, "new_dir_name"))
     target = nas_path(str(path / new_name))
     result = create_directory(path, new_name)
-    return {"operation": operation, "path": str(path), "target": str(target), **result, "path": str(path)}, 0
+    return {"operation": operation, "target": str(target), **result, "path": str(path)}, 0
 
 
 OPERATIONS = {
